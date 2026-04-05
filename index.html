@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>화면 미러링</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #141b34;
+      --panel-2: #1b2447;
+      --text: #f4f7ff;
+      --muted: #b7c0df;
+      --accent: #7aa2ff;
+      --danger: #ff7b7b;
+      --ok: #7ee787;
+      --border: rgba(255,255,255,0.12);
+      --shadow: 0 12px 32px rgba(0,0,0,0.35);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(180deg, #09111f 0%, #0b1020 100%);
+      color: var(--text);
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif;
+      min-height: 100%;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10,16,32,0.78);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.2;
+    }
+
+    .title-wrap p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+    }
+
+    button:hover { filter: brightness(1.08); }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      filter: none;
+    }
+
+    .primary { background: linear-gradient(180deg, #2b59d9 0%, #2347ad 100%); }
+    .warn { background: linear-gradient(180deg, #783636 0%, #5f2626 100%); }
+
+    .main {
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+      grid-template-columns: 320px 1fr;
+    }
+
+    .panel {
+      background: rgba(20,27,52,0.95);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 16px;
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: 86px 1fr;
+      gap: 8px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .kv div:nth-child(odd) {
+      color: var(--muted);
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      background: var(--danger);
+      box-shadow: 0 0 0 4px rgba(255, 123, 123, 0.15);
+    }
+
+    .dot.live {
+      background: var(--ok);
+      box-shadow: 0 0 0 4px rgba(126, 231, 135, 0.15);
+    }
+
+    .viewer {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 70vh;
+    }
+
+    .video-frame {
+      position: relative;
+      width: 100%;
+      min-height: 70vh;
+      background: #000;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      max-height: calc(100vh - 180px);
+      background: #000;
+      object-fit: contain;
+    }
+
+    .placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1.7;
+      background: radial-gradient(circle at center, rgba(122,162,255,0.09), rgba(0,0,0,0));
+    }
+
+    .footer {
+      padding: 10px 16px 18px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    ul {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 13px;
+    }
+
+    .mini {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    @media (max-width: 980px) {
+      .main { grid-template-columns: 1fr; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .controls { justify-content: flex-start; }
+      .video-frame { min-height: 52vh; }
+      video { max-height: 60vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="title-wrap">
+        <h1>현재 화면 미러링</h1>
+        <p>버튼을 눌러 공유할 화면, 창, 또는 브라우저 탭을 선택하면 그대로 표시됩니다.</p>
+      </div>
+      <div class="controls">
+        <button id="startBtn" class="primary">미러링 시작</button>
+        <button id="fullscreenBtn">전체화면</button>
+        <button id="muteBtn">오디오 끄기</button>
+        <button id="stopBtn" class="warn" disabled>미러링 종료</button>
+      </div>
+    </header>
+
+    <main class="main">
+      <aside class="panel sidebar">
+        <section class="card">
+          <h2>상태</h2>
+          <div class="status"><span id="dot" class="dot"></span><span id="statusText">대기 중</span></div>
+          <div class="mini" id="message">아직 공유된 화면이 없습니다.</div>
+        </section>
+
+        <section class="card">
+          <h2>공유 정보</h2>
+          <div class="kv">
+            <div>종류</div><div id="kind">-</div>
+            <div>해상도</div><div id="resolution">-</div>
+            <div>프레임</div><div id="fps">-</div>
+            <div>오디오</div><div id="audio">-</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>사용 방법</h2>
+          <ul>
+            <li><b>미러링 시작</b>을 누릅니다.</li>
+            <li>브라우저가 띄운 선택창에서 화면, 창, 탭 중 하나를 고릅니다.</li>
+            <li>선택된 내용이 이 페이지에 그대로 표시됩니다.</li>
+            <li>종료하려면 <b>미러링 종료</b>를 누르거나 공유를 중단합니다.</li>
+          </ul>
+        </section>
+
+        <section class="card">
+          <h2>알아둘 점</h2>
+          <ul>
+            <li>브라우저 보안 때문에 자동 시작은 되지 않습니다.</li>
+            <li>크롬, 엣지 계열에서 가장 잘 동작합니다.</li>
+            <li>같은 탭을 다시 미러링하면 무한 반복처럼 보일 수 있습니다.</li>
+          </ul>
+        </section>
+      </aside>
+
+      <section class="panel viewer">
+        <div class="video-frame" id="videoFrame">
+          <video id="screenVideo" autoplay playsinline></video>
+          <div class="placeholder" id="placeholder">
+            현재 화면을 그대로 보려면<br />상단의 <b>미러링 시작</b> 버튼을 누르세요.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      이 파일은 단독으로 실행할 수 있는 미러링 HTML입니다. 로컬 파일로 열어도 되지만, 일부 브라우저에서는 HTTPS 또는 로컬 서버 환경에서 더 안정적으로 동작합니다.
+    </footer>
+  </div>
+
+  <script>
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const screenVideo = document.getElementById('screenVideo');
+    const placeholder = document.getElementById('placeholder');
+    const dot = document.getElementById('dot');
+    const statusText = document.getElementById('statusText');
+    const message = document.getElementById('message');
+    const kindEl = document.getElementById('kind');
+    const resolutionEl = document.getElementById('resolution');
+    const fpsEl = document.getElementById('fps');
+    const audioEl = document.getElementById('audio');
+    const videoFrame = document.getElementById('videoFrame');
+
+    let currentStream = null;
+    let audioMuted = false;
+
+    function setIdleState(text = '아직 공유된 화면이 없습니다.') {
+      dot.classList.remove('live');
+      statusText.textContent = '대기 중';
+      message.textContent = text;
+      kindEl.textContent = '-';
+      resolutionEl.textContent = '-';
+      fpsEl.textContent = '-';
+      audioEl.textContent = '-';
+      placeholder.style.display = 'flex';
+      stopBtn.disabled = true;
+      muteBtn.disabled = true;
+      muteBtn.textContent = '오디오 끄기';
+      audioMuted = false;
+    }
+
+    function setLiveState(text = '화면이 미러링되고 있습니다.') {
+      dot.classList.add('live');
+      statusText.textContent = '미러링 중';
+      message.textContent = text;
+      placeholder.style.display = 'none';
+      stopBtn.disabled = false;
+      muteBtn.disabled = false;
+    }
+
+    function updateTrackInfo(stream) {
+      const videoTrack = stream.getVideoTracks()[0];
+      const audioTrack = stream.getAudioTracks()[0];
+      const settings = videoTrack ? videoTrack.getSettings() : {};
+
+      kindEl.textContent = settings.displaySurface || '화면';
+      resolutionEl.textContent = settings.width && settings.height ? `${settings.width} × ${settings.height}` : '확인 불가';
+      fpsEl.textContent = settings.frameRate ? `${settings.frameRate} fps` : '확인 불가';
+      audioEl.textContent = audioTrack ? '있음' : '없음';
+    }
+
+    function stopCurrentStream() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+        currentStream = null;
+      }
+      screenVideo.srcObject = null;
+      setIdleState('미러링이 종료되었습니다.');
+    }
+
+    async function startMirroring() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+          alert('이 브라우저는 화면 공유 기능을 지원하지 않습니다.');
+          return;
+        }
+
+        if (currentStream) {
+          stopCurrentStream();
+        }
+
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: {
+            cursor: 'always',
+            frameRate: { ideal: 30, max: 60 }
+          },
+          audio: true
+        });
+
+        currentStream = stream;
+        screenVideo.srcObject = stream;
+        screenVideo.muted = false;
+        screenVideo.volume = 1;
+
+        updateTrackInfo(stream);
+        setLiveState();
+
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack) {
+          videoTrack.addEventListener('ended', () => {
+            stopCurrentStream();
+          });
+        }
+      } catch (err) {
+        console.error(err);
+        setIdleState('화면 공유가 취소되었거나 시작에 실패했습니다.');
+      }
+    }
+
+    startBtn.addEventListener('click', startMirroring);
+    stopBtn.addEventListener('click', stopCurrentStream);
+
+    fullscreenBtn.addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await videoFrame.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    });
+
+    muteBtn.addEventListener('click', () => {
+      if (!screenVideo.srcObject) return;
+      audioMuted = !audioMuted;
+      screenVideo.muted = audioMuted;
+      muteBtn.textContent = audioMuted ? '오디오 켜기' : '오디오 끄기';
+      message.textContent = audioMuted ? '미러링 중 · 오디오는 꺼져 있습니다.' : '화면이 미러링되고 있습니다.';
+    });
+
+    setIdleState();
+  </script>
+</body>
+</html>
